@@ -26,7 +26,7 @@ export default function CalendarBar({ plan, onAskCoach }: {
 
   if (!plan.connected && plan.returning && plan.available) {
     return (
-      <div data-tour="calendar" className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-line bg-elevated p-3">
+      <div data-tour="calendar" className="mb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 rounded-xl border border-line bg-elevated p-3">
         <CalendarDays className="hidden sm:block h-5 w-5 text-brand flex-shrink-0" />
         <p className="flex-1 min-w-0 text-sm text-muted leading-relaxed">
           <span className="text-fg font-medium">Calendar disconnected.</span>{' '}
@@ -47,7 +47,7 @@ export default function CalendarBar({ plan, onAskCoach }: {
 
   if (!plan.connected) {
     return (
-      <div data-tour="calendar" className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-line bg-elevated p-3">
+      <div data-tour="calendar" className="mb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 rounded-xl border border-line bg-elevated p-3">
         <CalendarDays className="hidden sm:block h-5 w-5 text-brand flex-shrink-0" />
         <p className="flex-1 min-w-0 text-sm text-muted leading-relaxed">
           <span className="text-fg font-medium">Sync your Google Calendar.</span>{' '}

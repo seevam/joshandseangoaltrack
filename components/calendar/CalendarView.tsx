@@ -91,22 +91,6 @@ export default function CalendarView() {
     return out;
   }, [goals]);
 
-  /** Milestones whose target date lands on this day, across all goals. */
-  const milestonesForDate = useCallback((date: Date): number => {
-    const key = iso(date);
-    let count = 0;
-    for (const goal of goals) {
-      if (!goal.startDate) continue;
-      const start = new Date(goal.startDate).getTime();
-      // Same rule as the goal page: a future stage's milestones stay hidden
-      // until it is reached, so they don't flag dates on the calendar either.
-      for (const { milestone: m } of visibleMilestones(goal)) {
-        if (iso(new Date(start + m.daysFromStart * 86400000)) === key) count++;
-      }
-    }
-    return count;
-  }, [goals]);
-
   const logTask = async (goalId: string, taskId: number, dateStr: string, done: boolean) => {
     const key = `${goalId}-${taskId}-${dateStr}`;
     if (done) { setFlashTask(key); setTimeout(() => setFlashTask(null), 700); }
@@ -200,6 +184,28 @@ export default function CalendarView() {
     return out.sort((a, b) => b.daysLate - a.daysLate);
   }, [goals, today]);
 
+  /*
+   * Milestones due in the month on screen, listed beside the calendar rather
+   * than as flags inside the day cells: a flag next to a day's task count read
+   * as part of that day's work. Late ones stay in the overdue list below.
+   */
+  const monthMilestones = useMemo(() => {
+    const out: OverdueMilestone[] = [];
+    for (const goal of goals) {
+      if (!goal.startDate) continue;
+      const start = new Date(goal.startDate);
+      start.setHours(0, 0, 0, 0);
+      for (const { milestone, index } of visibleMilestones(goal)) {
+        const due = new Date(start);
+        due.setDate(due.getDate() + (milestone.daysFromStart ?? 0));
+        if (due.getFullYear() !== month.getFullYear() || due.getMonth() !== month.getMonth()) continue;
+        if (!milestone.completed && due < today) continue;
+        out.push({ goal, milestone, index, due, daysLate: 0 });
+      }
+    }
+    return out.sort((a, b) => a.due.getTime() - b.due.getTime());
+  }, [goals, month, today]);
+
   const TaskRow = ({ item, index = 0 }: { item: DayTask; index?: number }) => {
     const key = `${item.goal.id}-${item.task.id}-${item.dateStr}`;
     const cat = CATEGORY_COLORS[item.goal.category as keyof typeof CATEGORY_COLORS];
@@ -240,7 +246,6 @@ export default function CalendarView() {
     // A past day with work left undone reads muted, not red: only milestones
     // carry an overdue state.
     const missed = d.getTime() < today.getTime() && tasks.length > 0 && done < tasks.length;
-    const milestones = milestonesForDate(d);
     return (
       <button
         key={i}
@@ -307,19 +312,6 @@ export default function CalendarView() {
           </>
         )}
 
-        {milestones > 0 && (
-          <span
-            className="flex items-center gap-0.5 sm:gap-1 min-w-0 max-w-full rounded-md border border-brand/40 bg-[var(--brand-light)] px-1 sm:px-1.5 py-0.5 text-[10px] sm:text-[11px] text-brand"
-            title={`${milestones} milestone${milestones === 1 ? '' : 's'} due`}
-            aria-label={`${milestones} milestone${milestones === 1 ? '' : 's'} due`}
-          >
-            <Flag className="h-3 w-3 flex-shrink-0" />
-            {/* Flag and count only. "2 milestones" does not fit a day cell at
-                any width — it read "2 milesto…" even on a wide desktop — and
-                the flag already says what it counts. */}
-            <span className="truncate min-w-0">{milestones}</span>
-          </span>
-        )}
       </button>
     );
   };
@@ -472,6 +464,56 @@ export default function CalendarView() {
               </div>
             )}
           </section>
+
+          {monthMilestones.length > 0 && (
+            <section className="animate-slide-up">
+              <div className="flex items-baseline justify-between mb-2.5">
+                <h2 className="flex items-center gap-2 text-fg">
+                  <Flag className="h-4 w-4 text-brand flex-shrink-0" />
+                  <span className="section-title">Milestones</span>
+                </h2>
+                <span className="text-xs text-muted">{MONTHS[month.getMonth()]}</span>
+              </div>
+              <div className="space-y-2">
+                {monthMilestones.map((m, i) => {
+                  const done = !!m.milestone.completed;
+                  const onSelected = m.due.getTime() === selected.getTime();
+                  return (
+                    <div
+                      key={`${m.goal.id}-${m.index}`}
+                      style={{ ['--i' as string]: i }}
+                      className={`stagger-fast flex items-center gap-3 p-3 rounded-xl border ${
+                        onSelected ? 'border-brand/50 bg-[var(--brand-light)]' : done ? 'border-brand/30' : 'border-line glow-hover'
+                      }`}
+                    >
+                      <button
+                        onClick={() => setSelected(new Date(m.due))}
+                        className="flex-shrink-0 w-10 text-center rounded-lg border border-line py-1 hover:border-brand/50"
+                        aria-label={`Show ${m.due.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}
+                      >
+                        <span className="block text-[10px] uppercase text-muted leading-none">
+                          {m.due.toLocaleDateString('en-US', { month: 'short' })}
+                        </span>
+                        <span className="block text-sm font-semibold text-fg leading-tight">{m.due.getDate()}</span>
+                      </button>
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm font-medium truncate ${done ? 'line-through text-muted' : 'text-fg'}`}>
+                          {m.milestone.title}
+                        </p>
+                        <p className="text-xs text-muted truncate">{m.goal.title}</p>
+                      </div>
+                      <AnimatedCheck
+                        checked={done}
+                        size={22}
+                        label={`Mark ${m.milestone.title} ${done ? 'not done' : 'complete'}`}
+                        onClick={() => toggleMilestone(m.goal.id, m.index)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {overdue.length > 0 && (
             <section className="animate-slide-up">

@@ -732,7 +732,7 @@ export default function Dashboard() {
                 No activity yet. Complete your first task!
               </p>
             ) : (
-              <div className="space-y-1 max-h-96 overflow-y-auto thin-scroll">
+              <div className="space-y-1 max-h-96 overflow-y-auto thin-scroll pr-3">
                 {feed.map((item, i) => (
                   <div
                     key={item.id}
